@@ -40,6 +40,24 @@ func TestRun(t *testing.T) {
 	}
 }
 
+func TestLoadFormatCRLF(t *testing.T) {
+	const want = "package main\n\nimport (\n\t\"fmt\"\n\t\"math/rand\"\n)\n\n" +
+		"func main() {\n\tfmt.Println(rand.Intn(10))\n\tfmt.Println(rand.Intn(10))\n}\n"
+	input := strings.Replace(want, "\"fmt\"\n\t\"math/rand\"", "\"math/rand\"\n\t\"fmt\"", 1)
+	input = strings.ReplaceAll(input, "\n", "\r\n")
+	cfg, err := config.ParseConfig(commonConfig)
+	require.NoError(t, err)
+
+	original, formatted, err := LoadFormat([]byte(input), "main.go", *cfg)
+	require.NoError(t, err)
+	assert.Equal(t, input, string(original))
+	require.Equal(t, want, string(formatted))
+
+	_, formattedAgain, err := LoadFormat(formatted, "main.go", *cfg)
+	require.NoError(t, err)
+	assert.Equal(t, formatted, formattedAgain)
+}
+
 func chdir(t *testing.T, dir string) {
 	oldWd, err := os.Getwd()
 	require.NoError(t, err)

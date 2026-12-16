@@ -137,7 +137,13 @@ func LoadFormat(in []byte, path string, cfg config.Config) (src, dist []byte, er
 		return src, src, nil
 	}
 
-	imports, headEnd, tailStart, cStart, cEnd, err := parse.ParseFile(src, path)
+	normalizedSource := src
+	crlf := []byte{utils.WinLinebreak, utils.Linebreak}
+	if bytes.Contains(src, crlf) {
+		normalizedSource = bytes.ReplaceAll(src, crlf, []byte{utils.Linebreak})
+	}
+
+	imports, headEnd, tailStart, cStart, cEnd, err := parse.ParseFile(normalizedSource, path)
 	if err != nil {
 		if errors.Is(err, parse.NoImportError{}) {
 			return src, src, nil
@@ -167,19 +173,19 @@ func LoadFormat(in []byte, path string, cfg config.Config) (src, dist []byte, er
 			}
 			for _, d := range result[s.String()] {
 				AddIndent(&body, &firstWithIndex)
-				body = append(body, src[d.Start:d.End]...)
+				body = append(body, normalizedSource[d.Start:d.End]...)
 			}
 		}
 	}
 
 	head := make([]byte, headEnd)
-	copy(head, src[:headEnd])
-	tail := make([]byte, len(src)-tailStart)
-	copy(tail, src[tailStart:])
+	copy(head, normalizedSource[:headEnd])
+	tail := make([]byte, len(normalizedSource)-tailStart)
+	copy(tail, normalizedSource[tailStart:])
 
 	// ensure C
 	if cStart != 0 {
-		head = append(head, src[cStart:cEnd]...)
+		head = append(head, normalizedSource[cStart:cEnd]...)
 		head = append(head, utils.Linebreak)
 	}
 
@@ -207,9 +213,6 @@ func LoadFormat(in []byte, path string, cfg config.Config) (src, dist []byte, er
 	for _, s := range slices {
 		i += copy(dist[i:], s)
 	}
-
-	// remove ^M(\r\n) from Win to Unix
-	dist = bytes.ReplaceAll(dist, []byte{utils.WinLinebreak}, []byte{utils.Linebreak})
 
 	log.L().Debug(fmt.Sprintf("raw:\n%s", dist))
 	dist, err = goFormat.Source(dist)
